@@ -1,0 +1,118 @@
+services:
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-pipelineiq}
+      POSTGRES_USER: ${POSTGRES_USER:-pipelineiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pipelineiq}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: ${REDIS_DB:-0}
+      LEAD_ACTION_QUEUE_NAME: ${LEAD_ACTION_QUEUE_NAME:-lead_actions}
+      LEAD_ACTION_PROCESSING_QUEUE_NAME: ${LEAD_ACTION_PROCESSING_QUEUE_NAME:-lead_actions_processing}
+      LEAD_ACTION_MAX_RETRIES: ${LEAD_ACTION_MAX_RETRIES:-3}
+      UVICORN_RELOAD: ${UVICORN_RELOAD:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head &&
+             if [ \"$${UVICORN_RELOAD}\" = 'true' ]; then
+               exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload;
+             else
+               exec uvicorn app.main:app --host 0.0.0.0 --port 8000;
+             fi"
+    volumes:
+      - .:/app
+
+  worker:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-pipelineiq}
+      POSTGRES_USER: ${POSTGRES_USER:-pipelineiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pipelineiq}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: ${REDIS_DB:-0}
+      LEAD_ACTION_QUEUE_NAME: ${LEAD_ACTION_QUEUE_NAME:-lead_actions}
+      LEAD_ACTION_PROCESSING_QUEUE_NAME: ${LEAD_ACTION_PROCESSING_QUEUE_NAME:-lead_actions_processing}
+      LEAD_ACTION_MAX_RETRIES: ${LEAD_ACTION_MAX_RETRIES:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "app.worker"]
+    volumes:
+      - .:/app
+
+  gmail-worker:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GMAIL_INGESTION_ENABLED: ${GMAIL_INGESTION_ENABLED:-false}
+      GMAIL_POLL_INTERVAL_SECONDS: ${GMAIL_POLL_INTERVAL_SECONDS:-60}
+      GMAIL_IMAP_HOST: ${GMAIL_IMAP_HOST:-imap.gmail.com}
+      GMAIL_IMAP_PORT: ${GMAIL_IMAP_PORT:-993}
+      GMAIL_IMAP_USERNAME: ${GMAIL_IMAP_USERNAME:-}
+      GMAIL_IMAP_PASSWORD: ${GMAIL_IMAP_PASSWORD:-}
+      GMAIL_PROCESSED_MESSAGE_IDS_KEY: ${GMAIL_PROCESSED_MESSAGE_IDS_KEY:-gmail_processed_message_ids}
+      INTERNAL_API_BASE_URL: ${INTERNAL_API_BASE_URL:-http://api:8000}
+      INTERNAL_API_TIMEOUT_SECONDS: ${INTERNAL_API_TIMEOUT_SECONDS:-10}
+      GMAIL_LEAD_SOURCE: ${GMAIL_LEAD_SOURCE:-IMPORT}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: ${REDIS_DB:-0}
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "app.gmail_worker"]
+    volumes:
+      - .:/app
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pipelineiq}
+      POSTGRES_USER: ${POSTGRES_USER:-pipelineiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pipelineiq}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

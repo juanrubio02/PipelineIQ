@@ -1,0 +1,117 @@
+# =========================
+
+# PYTHON
+
+# =========================
+
+**pycache**/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+
+.venv/
+venv/
+env/
+
+# Packaging
+
+build/
+dist/
+*.egg-info/
+
+# =========================
+
+# ENV / SECRETS
+
+# =========================
+
+.env
+.env.*
+!.env.example
+
+# =========================
+
+# LOGS
+
+# =========================
+
+*.log
+
+# =========================
+
+# DATABASE / LOCAL FILES
+
+# =========================
+
+*.sqlite3
+*.db
+
+# =========================
+
+# CACHE / TESTS
+
+# =========================
+
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# =========================
+
+# IDE / EDITORS
+
+# =========================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+
+# DOCKER
+
+# =========================
+
+docker-compose.override.yml
+
+# =========================
+
+# NODE / FRONTEND
+
+# =========================
+
+node_modules/
+.next/
+out/
+dist/
+
+# Lockfiles (opcional, decide equipo)
+
+# package-lock.json
+
+# yarn.lock
+
+# pnpm-lock.yaml
+
+# =========================
+
+# OS
+
+# =========================
+
+.DS_Store
+Thumbs.db
+
+# =========================
+
+# TEMP
+
+# =========================
+
+tmp/
+temp/
